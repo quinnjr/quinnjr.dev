@@ -48,14 +48,12 @@
     "*.{ts,html,css,scss,json,md}": "prettier --write"
   },
   "dependencies": {
-    "@angular/animations": "^22.3.0",
     "@angular/cdk": "^22.3.0",
     "@angular/common": "^22.3.0",
     "@angular/compiler": "^22.3.0",
     "@angular/core": "^22.3.0",
     "@angular/forms": "^22.3.0",
     "@angular/platform-browser": "^22.3.0",
-    "@angular/platform-browser-dynamic": "^22.3.0",
     "@angular/platform-server": "^22.3.0",
     "@angular/router": "^22.3.0",
     "@angular/ssr": "^22.3.0",
