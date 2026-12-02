@@ -32,8 +32,10 @@ FROM node:24-alpine AS production
 # Set working directory
 WORKDIR /app
 
-# Copy package files and prisma schema
-COPY package.json pnpm-lock.yaml ./
+# Copy package files and prisma schema. prisma.config.ts is where Prisma 7
+# reads the datasource URL from, so `prisma migrate deploy` (run from this image
+# by docker-compose) cannot work without it.
+COPY package.json pnpm-lock.yaml prisma.config.ts ./
 COPY prisma ./prisma
 
 # Install pnpm

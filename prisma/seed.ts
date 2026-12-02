@@ -4,10 +4,10 @@
 // reaching main().
 import 'reflect-metadata';
 
-import { PrismaClient } from '../src/generated/prisma/client';
+import { createPrismaClient } from '../src/server/services/create-prisma-client';
 import { PasswordService } from '../src/server/services/password.service';
 
-const prisma = new PrismaClient();
+const prisma = createPrismaClient();
 
 async function main() {
   console.log('Seeding database...');
