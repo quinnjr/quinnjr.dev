@@ -50,7 +50,7 @@ node scripts/update-version-from-branch.mjs release/v2.1.0
 
 ## create-version-tag.mjs
 
-Automatically creates and pushes a git tag when a release branch is merged to main.
+Automatically creates and pushes a git tag when a release or hotfix branch is merged to main.
 
 ### Usage
 
@@ -66,7 +66,7 @@ node scripts/create-version-tag.mjs 2.1.0
 
 1. Reads version from `package.json` (or uses provided version)
 2. Validates version follows semantic versioning format
-3. Checks if the current commit is a merge from a release branch
+3. Checks if the current commit is a merge from a release or hotfix branch
 4. Creates an annotated git tag `v{version}` if it doesn't exist
 5. Pushes the tag to the remote repository
 
