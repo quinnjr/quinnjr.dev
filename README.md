@@ -6,7 +6,7 @@ GraphQL API, and a Postgres-backed blog.
 ## Tech Stack
 
 - **Framework**: Angular 22 with SSR (Express + `@angular/ssr`)
-- **Runtime**: Node.js 24.15+ (or 22.22.3+)
+- **Runtime**: Node.js 26
 - **Package Manager**: pnpm 10.13.1+
 - **Database**: PostgreSQL with Prisma ORM
 - **API**: GraphQL (Pothos schema builder + GraphQL Yoga), consumed via Apollo Angular
@@ -18,7 +18,7 @@ GraphQL API, and a Postgres-backed blog.
 
 ## Prerequisites
 
-- Node.js 24.15 or higher (22.22.3+ also satisfies the Angular 22 CLI)
+- Node.js 26
 - pnpm 10.13.1 or higher
 - PostgreSQL 16 (or Docker and Docker Compose, which provide one)
 
