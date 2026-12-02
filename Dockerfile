@@ -1,7 +1,6 @@
 # Build stage
-FROM node:24-alpine AS builder
-# Angular 22 CLI requires Node >= 24.15 (or 22.22.3, which Docker Hub's
-# 22-alpine does not yet ship); 24-alpine satisfies it.
+FROM node:26-alpine AS builder
+# Node 26 is the only runtime package.json's engines field allows.
 
 # Set working directory
 WORKDIR /app
@@ -12,7 +11,7 @@ COPY package.json pnpm-lock.yaml ./
 COPY prisma ./prisma
 
 # Install pnpm
-RUN npm install -g pnpm@10.13.1
+RUN npm install -g pnpm@12.25.1
 
 # Install dependencies (skip prepare script to avoid husky issues)
 RUN pnpm install --frozen-lockfile --ignore-scripts
@@ -27,7 +26,7 @@ COPY . .
 RUN pnpm build
 
 # Production stage
-FROM node:24-alpine AS production
+FROM node:26-alpine AS production
 
 # Set working directory
 WORKDIR /app
@@ -39,7 +38,7 @@ COPY package.json pnpm-lock.yaml prisma.config.ts ./
 COPY prisma ./prisma
 
 # Install pnpm
-RUN npm install -g pnpm@10.13.1
+RUN npm install -g pnpm@12.25.1
 
 # Install only production dependencies, then generate the Prisma client.
 # `prisma generate` creates its own output directory (src/generated/prisma), so
