@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 
-import { PrismaClient, UserRole } from '../src/generated/prisma/client';
+import { UserRole } from '../src/generated/prisma/client';
+import { createPrismaClient } from '../src/server/services/create-prisma-client';
 import { PasswordService } from '../src/server/services/password.service';
 
 const ROLES = Object.values(UserRole);
@@ -17,7 +18,7 @@ async function main(): Promise<void> {
     process.exit(1);
   }
   const userRole = role as UserRole;
-  const prisma = new PrismaClient();
+  const prisma = createPrismaClient();
   const passwordHash = await new PasswordService().hash(password);
   const user = await prisma.user.upsert({
     where: { email },

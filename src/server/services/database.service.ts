@@ -1,6 +1,8 @@
 import { singleton } from 'tsyringe';
 
-import { PrismaClient } from '../../generated/prisma/client';
+import type { PrismaClient } from '../../generated/prisma/client';
+
+import { createPrismaClient } from './create-prisma-client';
 
 /**
  * Database service that provides a singleton Prisma client instance
@@ -11,7 +13,7 @@ export class DatabaseService {
   private shuttingDown = false;
 
   constructor() {
-    this.client = new PrismaClient({
+    this.client = createPrismaClient({
       log: process.env['NODE_ENV'] === 'development' ? ['query', 'error', 'warn'] : ['error'],
     });
 

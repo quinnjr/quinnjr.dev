@@ -61,9 +61,9 @@ export default defineConfig({
       deps: {
         inline: [
           'graphql',
-          '@pothos/core',
-          '@pothos/plugin-prisma',
-          '@pothos/plugin-scope-auth',
+          // A regex rather than a list: plugin-prisma pulls in
+          // @pothos/selection-mapper, which imports graphql too.
+          /@pothos\//,
           'graphql-yoga',
           /@graphql-tools\//,
         ],

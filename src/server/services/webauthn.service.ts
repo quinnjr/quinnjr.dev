@@ -6,7 +6,6 @@ import {
 } from '@simplewebauthn/server';
 import type {
   AuthenticationResponseJSON,
-  AuthenticatorTransportFuture,
   PublicKeyCredentialCreationOptionsJSON,
   PublicKeyCredentialRequestOptionsJSON,
   RegistrationResponseJSON,
@@ -127,7 +126,7 @@ export class WebauthnService {
       // its earlier credential.
       excludeCredentials: existing.map(passkey => ({
         id: passkey.credentialId,
-        transports: passkey.transports as AuthenticatorTransportFuture[],
+        transports: passkey.transports,
       })),
       authenticatorSelection: {
         residentKey: 'preferred',
@@ -188,7 +187,7 @@ export class WebauthnService {
       // identified the user, so there is nothing to discover.
       allowCredentials: credentials.map(passkey => ({
         id: passkey.credentialId,
-        transports: passkey.transports as AuthenticatorTransportFuture[],
+        transports: passkey.transports,
       })),
       userVerification: 'required',
     });
@@ -224,7 +223,7 @@ export class WebauthnService {
         id: passkey.credentialId,
         publicKey: new Uint8Array(passkey.publicKey),
         counter: Number(passkey.counter),
-        transports: passkey.transports as AuthenticatorTransportFuture[],
+        transports: passkey.transports,
       },
     });
 

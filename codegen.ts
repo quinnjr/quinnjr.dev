@@ -10,9 +10,11 @@ const config: CodegenConfig = {
       //
       // NOTE: The full typed-operations + Apollo service-class generation
       // (typescript-operations + typescript-apollo-angular) is intentionally
-      // deferred: apollo-angular's codegen plugin (v5) is version-skewed against
-      // codegen core v7 / typescript plugin v6 and duplicates enum/input type
-      // declarations in a single-file output, which breaks the build. Revisit
+      // deferred: in a single-file output, typescript-operations +
+      // typescript-apollo-angular redeclare input types the typescript plugin
+      // already emitted (CreateBlogPostInput, UpdateBlogPostInput), which breaks
+      // the build. Still true with codegen cli v8 / typescript v7 /
+      // typescript-apollo-angular v6. Revisit
       // when the apollo-angular codegen plugin catches up, or split base/operation
       // types into separate files with cross-imports.
       plugins: ['typescript'],
