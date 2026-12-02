@@ -94,14 +94,95 @@ jobs:
           CI: true
 
       # Compile check only. A full `pnpm build` here would be thrown away and
-      # then repeated verbatim inside the Dockerfile for two platforms in the
-      # next job; the type-check catches the same class of error in seconds.
+      # then repeated verbatim inside the Dockerfile, once per platform, in the
+      # `build` job; the type-check catches the same class of error in seconds.
       - name: Type-check application
         run: pnpm exec tsc -p tsconfig.app.json --noEmit
 
-  build-and-push:
-    name: Build and Push Docker Image
+  # Each platform is built on a native runner and pushed by digest; the
+  # `publish` job then stitches the digests into one multi-arch manifest under
+  # the release tags. This used to be a single job building
+  # `linux/amd64,linux/arm64` on an amd64 runner, with arm64 run under QEMU.
+  # Node 26's V8 miscompiles Prisma's WebAssembly schema engine under that
+  # emulation: `prisma generate` died with "Unable to parse JSON [getDmmf]" on
+  # arm64 only (reproducible locally under binfmt/QEMU; passes with V8's
+  # `--liftoff-only`, and on Node 24). v2.9.0's publish failed on exactly that.
+  # Native arm64 runners (free for public repositories) remove the emulator,
+  # and are several times faster than it besides.
+  build:
+    name: Build ${{ matrix.platform }}
     needs: test
+    runs-on: ${{ matrix.runner }}
+
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - platform: linux/amd64
+            runner: ubuntu-24.04
+          - platform: linux/arm64
+            runner: ubuntu-24.04-arm
+
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Prepare platform slug
+        env:
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          echo "PLATFORM_PAIR=${PLATFORM//\//-}" >> "$GITHUB_ENV"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v4
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Labels only: the tags are applied to the merged manifest in `publish`.
+      - name: Extract metadata for Docker
+        id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+
+      - name: Build and push image by digest
+        id: build
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: ${{ matrix.platform }}
+          labels: ${{ steps.meta.outputs.labels }}
+          outputs: type=image,name=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }},push-by-digest=true,name-canonical=true,push=true
+          cache-from: type=gha,scope=${{ env.PLATFORM_PAIR }}
+          cache-to: type=gha,scope=${{ env.PLATFORM_PAIR }},mode=max
+
+      - name: Export digest
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          mkdir -p "${RUNNER_TEMP}/digests"
+          touch "${RUNNER_TEMP}/digests/${DIGEST#sha256:}"
+
+      - name: Upload digest
+        uses: actions/upload-artifact@v7
+        with:
+          name: digests-${{ env.PLATFORM_PAIR }}
+          path: ${{ runner.temp }}/digests/*
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    name: Publish multi-arch image
+    needs: build
     runs-on: ubuntu-latest
 
     permissions:
@@ -109,26 +190,25 @@ jobs:
       packages: write
       # Both are required by actions/attest-build-provenance below: `id-token`
       # for the OIDC token it exchanges with Sigstore, `attestations` to record
-      # the attestation against the repository. Without them the step fails on
-      # permissions — so fixing the empty `subject-digest` alone would have left
-      # provenance just as absent, only now failing the release loudly instead
-      # of silently.
+      # the attestation against the repository.
       id-token: write
       attestations: write
 
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
-
-      # Log-only. This used to publish a job output for the `deploy` job to
-      # consume; with deploys moved off CI there is no consumer, so it no
-      # longer writes to $GITHUB_OUTPUT. The image tags come from
-      # docker/metadata-action reading the git ref directly, not from here.
+      # Log-only. The image tags come from docker/metadata-action reading the
+      # git ref directly, not from here.
       - name: Report version being released
         env:
           TAG: ${{ github.ref_name }} # e.g. v2.4.0 (constrained by the trigger filter)
         run: |
           echo "Releasing version: ${TAG#v}"
+
+      - name: Download digests
+        uses: actions/download-artifact@v8
+        with:
+          path: ${{ runner.temp }}/digests
+          pattern: digests-*
+          merge-multiple: true
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
@@ -151,36 +231,40 @@ jobs:
             type=semver,pattern={{major}}
             type=raw,value=latest
 
-      - name: Build and push Docker image
-        id: build
-        uses: docker/build-push-action@v7
-        with:
-          context: .
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
-          platforms: linux/amd64,linux/arm64
+      - name: Create and push manifest list
+        working-directory: ${{ runner.temp }}/digests
+        env:
+          IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+        run: |
+          # shellcheck disable=SC2046
+          docker buildx imagetools create \
+            $(jq -cr '.tags | map("-t " + .) | join(" ")' <<< "$DOCKER_METADATA_OUTPUT_JSON") \
+            $(printf "${IMAGE}@sha256:%s " *)
 
-      # The digest is an output of the BUILD step, not of docker/metadata-action
-      # (which exposes only tags/labels/version/json/bake-file/annotations).
-      # This read `steps.meta.outputs.digest`, which resolves to the empty
-      # string — the action then errored and `continue-on-error` swallowed it,
-      # so every release shipped with no provenance while the workflow stayed
-      # green. `continue-on-error` is dropped along with the fix: a silent
-      # no-op was the only thing it was protecting.
-      #
-      # The trade that removal makes, stated so it is a decision rather than an
-      # oversight: this step runs AFTER the image is pushed, so a Sigstore or
-      # GHCR outage now fails a release whose artefact is already published at
-      # an immutable tag. That is the right way round — an unattested image
-      # should not report success — and `timeout-minutes` bounds a hung signing
-      # call so it fails in minutes rather than at the job limit.
+      # The attestation subject is the manifest list, i.e. the digest every
+      # release tag points at. It is read back from the registry because
+      # `imagetools create` does not report it.
+      - name: Resolve manifest digest
+        id: digest
+        env:
+          IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          digest=$(docker buildx imagetools inspect "${IMAGE}:${VERSION}" --format '{{json .Manifest}}' | jq -r .digest)
+          if [ -z "$digest" ] || [ "$digest" = "null" ]; then
+            echo "Could not resolve the manifest digest for ${IMAGE}:${VERSION}" >&2
+            exit 1
+          fi
+          echo "digest=${digest}" >> "$GITHUB_OUTPUT"
+
+      # Runs AFTER the image is pushed, so a Sigstore or GHCR outage fails a
+      # release whose artefact is already published at an immutable tag. That
+      # is the right way round — an unattested image should not report
+      # success — and `timeout-minutes` bounds a hung signing call.
       - name: Generate artifact attestation
         uses: actions/attest-build-provenance@v4
         timeout-minutes: 10
         with:
           subject-name: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
-          subject-digest: ${{ steps.build.outputs.digest }}
+          subject-digest: ${{ steps.digest.outputs.digest }}
           push-to-registry: true
