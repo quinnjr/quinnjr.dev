@@ -90,11 +90,17 @@ export function app(): express.Express {
   // SEO Routes (sitemap, robots.txt)
   server.use('/', sitemapRoutes);
 
-  // Serve static files from /browser
-  server.get(
-    '*.*',
+  // Serve static files from /browser. Express 5's router no longer accepts the
+  // old `'*.*'` wildcard, so this is mounted as plain middleware: a request
+  // with no matching file falls through to the routes below. `index: false`
+  // keeps `/` (and any directory) away from the static index.html so it is
+  // rendered by Angular, and `redirect: false` stops directory requests being
+  // bounced to a trailing-slash URL.
+  server.use(
     express.static(browserDistFolder, {
       maxAge: '1y',
+      index: false,
+      redirect: false,
     })
   );
 
@@ -110,17 +116,23 @@ export function app(): express.Express {
   // This mirrors `src/app/app.routes.server.ts`, which expresses the same
   // policy for the modern `AngularNodeAppEngine`; `CommonEngine` (used below)
   // does not consult that config, so the split is enforced here as well.
-  const csrShell = join(browserDistFolder, 'index.csr.html');
+  //
+  // The file is given relative to `root` rather than as one absolute path:
+  // `send` refuses a path with any dot-segment (dotfiles: 'ignore'), so an
+  // absolute path that merely passes through a dot-directory (a checkout under
+  // `.worktrees/`, say) answered 404. With `root`, only the file name is
+  // checked.
   server.get(/^\/(admin|login)(\/|$)/, (_req, res, next) => {
-    res.sendFile(csrShell, (err: unknown) => {
+    res.sendFile('index.csr.html', { root: browserDistFolder }, (err: unknown) => {
       if (err) {
         next(err);
       }
     });
   });
 
-  // All regular routes use the Angular engine
-  server.get('**', (req, res, next) => {
+  // All regular routes use the Angular engine. `/{*splat}` is Express 5's
+  // spelling of the old `'**'` catch-all; the braces make it match `/` too.
+  server.get('/{*splat}', (req, res, next) => {
     const { protocol, originalUrl, baseUrl, headers } = req;
 
     commonEngine

@@ -10,7 +10,7 @@ const __dirname = dirname(__filename);
 const eslint = require('@eslint/js');
 const tseslint = require('typescript-eslint');
 const angular = require('angular-eslint');
-const importPlugin = require('eslint-plugin-import');
+const importPlugin = require('eslint-plugin-import-x');
 const securityPlugin = require('eslint-plugin-security');
 const sonarjsPlugin = require('eslint-plugin-sonarjs');
 const prettierPlugin = require('eslint-plugin-prettier');
@@ -24,6 +24,21 @@ export default tseslint.config(
         project: true,
         tsconfigRootDir: __dirname,
       },
+    },
+    settings: {
+      // eslint-plugin-import-x (the maintained fork of eslint-plugin-import,
+      // which does not support ESLint 10) needs a resolver for no-cycle and
+      // friends, and must be told .ts files are parseable or it skips them
+      // (no-cycle then finds nothing). The rules keep their `import/` names
+      // via the plugin alias below.
+      'import-x/extensions': ['.ts', '.mjs', '.js'],
+      'import-x/external-module-folders': ['node_modules', 'node_modules/@types'],
+      'import-x/parsers': { '@typescript-eslint/parser': ['.ts'] },
+      'import-x/resolver-next': [
+        importPlugin.createNodeResolver({
+          extensions: ['.ts', '.mjs', '.js', '.json'],
+        }),
+      ],
     },
     plugins: {
       import: importPlugin,

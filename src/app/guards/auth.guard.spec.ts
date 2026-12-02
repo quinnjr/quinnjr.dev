@@ -15,8 +15,7 @@ const tokenExpiringIn = (secondsFromNow: number): string => {
 describe('authGuard', () => {
   const run = (url: string) =>
     TestBed.runInInjectionContext(() => authGuard({} as never, { url } as never)) as
-      | boolean
-      | UrlTree;
+      boolean | UrlTree;
 
   beforeEach(() => {
     TestBed.configureTestingModule({
