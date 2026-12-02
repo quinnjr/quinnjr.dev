@@ -13,14 +13,15 @@ import { test, expect, type CDPSession, type Page } from '@playwright/test';
  *
  * AUTH_RATE_LIMIT_OVERRIDES is not optional here. These cases sign the same
  * account in around eight times, and the shipped policy allows five logins per
- * email per fifteen minutes — so without it the run dies partway through, and
- * it dies looking like a credentials failure, because the login form reports
- * every error as "Invalid email or password". The server refuses the variable
- * outright under NODE_ENV=production.
+ * email per fifteen minutes — so without it the run dies partway through,
+ * on a "Too many sign-in attempts" banner and a locator timeout in whichever
+ * case happened to make the sixth sign-in. The server only honours the
+ * variable when NODE_ENV is development or test, so an UNSET NODE_ENV ignores
+ * it too (with one line on stderr), and the run then trips the limit midway.
  *
  *   docker start quinnjr-dev-db
  *   pnpm build
- *   DATABASE_URL=... WEBAUTHN_RP_ID=localhost \
+ *   NODE_ENV=development DATABASE_URL=... WEBAUTHN_RP_ID=localhost \
  *     WEBAUTHN_ORIGIN=http://localhost:4321 PORT=4321 \
  *     AUTH_RATE_LIMIT_OVERRIDES='{"login":{"ipLimit":1000,"subjectLimit":1000}}' \
  *     node dist/quinnjr.dev/server/server.mjs &
@@ -38,15 +39,15 @@ test.skip(
 );
 
 // The header explains that these cases sign in more often than the shipped
-// per-email limit allows, and that without the override the run dies looking
-// like a credentials failure. Documenting that and then not checking it left
-// the misleading failure in place, so this asserts the prerequisite up front.
+// per-email limit allows, and that without the override the run dies midway on
+// a locator timeout. Documenting that and then not checking it left the
+// misleading failure in place, so this asserts the prerequisite up front.
 // It is checked on the RUNNER, which is a proxy for the server's own setting —
 // so it catches the common mistake (forgot it entirely) rather than every one.
 test.skip(
   !!process.env['PLAYWRIGHT_SSR_BASE_URL'] && !process.env['AUTH_RATE_LIMIT_OVERRIDES'],
   'Set AUTH_RATE_LIMIT_OVERRIDES on BOTH the SSR server and this runner — see the header. ' +
-    'Without it the shipped 5-logins-per-email limit trips mid-run and reports as "Invalid email or password".'
+    'Without it the shipped 5-logins-per-email limit trips mid-run ("Too many sign-in attempts").'
 );
 
 interface VirtualAuthenticator {
