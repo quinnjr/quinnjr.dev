@@ -13,6 +13,10 @@
 /node_modules
 npm-debug.log
 yarn-error.log
+# pnpm is the package manager; pnpm-lock.yaml is the only lockfile. A stray
+# npm or yarn install must not commit a second, divergent one.
+/package-lock.json
+/yarn.lock
 
 # IDEs and editors
 .idea/
