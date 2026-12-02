@@ -11,7 +11,7 @@ vi.mock('../../../../src/generated/prisma/client', () => ({
 /** Grab the listener the service registered for a signal, without raising it
  * for real (an actual SIGTERM would kill the vitest worker). */
 function signalListeners(signal: 'SIGTERM' | 'SIGINT'): Array<() => void> {
-  return process.listeners(signal) as Array<() => void>;
+  return process.listeners(signal);
 }
 
 describe('DatabaseService shutdown hooks', () => {
