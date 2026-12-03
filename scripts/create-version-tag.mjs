@@ -89,7 +89,13 @@ function pushTag(tag) {
 }
 
 /**
- * Check if the current commit is a merge from a release branch
+ * Check if the current commit is a merge from a release or hotfix branch.
+ *
+ * Hotfixes merge into main with a merge commit for the same reason releases
+ * do, and need a tag to publish just the same. Only `release/` used to be
+ * recognised, so the first hotfix through (v2.9.1) had to be tagged by hand.
+ * A hotfix branch name need not carry a version (`hotfix/security-patch`), so
+ * its pattern accepts any name; the version comes from package.json either way.
  */
 function isReleaseMerge() {
   try {
@@ -98,13 +104,13 @@ function isReleaseMerge() {
       encoding: 'utf-8',
     }).trim();
 
-    // Check if it mentions a release branch
-    const releasePattern = /(?:Merge|merge).*release\/(?:v?)(\d+\.\d+\.\d+)/i;
+    // Check if it mentions a release or hotfix branch
+    const releasePattern = /(?:Merge|merge).*(?:release\/v?\d+\.\d+\.\d+|hotfix\/\S+)/i;
     if (releasePattern.test(commitMessage)) {
       return true;
     }
 
-    // Also check if any parent commit is from a release branch
+    // Also check if any parent commit is from a release or hotfix branch
     const parents = execSync('git log -1 --pretty=%P', {
       encoding: 'utf-8',
     })
@@ -115,7 +121,7 @@ function isReleaseMerge() {
       if (!parent) continue;
       try {
         const branchNames = execSync(
-          `git branch -r --contains ${parent} | grep -E 'release/' || true`,
+          `git branch -r --contains ${parent} | grep -E '(release|hotfix)/' || true`,
           { encoding: 'utf-8' }
         ).trim();
         if (branchNames) {
@@ -185,14 +191,14 @@ function main() {
   if (!isOnMain()) {
     console.error(
       'Refusing to tag: HEAD is not contained in origin/main. Releases are cut from main — ' +
-        'merge the release branch into main first, then re-run.'
+        'merge the release or hotfix branch into main first, then re-run.'
     );
     process.exit(1);
   }
 
-  // Check if this appears to be a release merge
+  // Check if this appears to be a release or hotfix merge
   if (!isReleaseMerge()) {
-    console.log('This does not appear to be a merge from a release branch, skipping tag creation.');
+    console.log('This does not appear to be a merge from a release or hotfix branch, skipping tag creation.');
     process.exit(0);
   }
 
