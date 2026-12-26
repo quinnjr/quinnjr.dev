@@ -16,3 +16,12 @@ onlyBuiltDependencies:
   - msgpackr-extract
   - prisma
   - unrs-resolver
+overrides:
+  # prisma 7.10.1 (the latest 7.x) pins effect 3.20.0 and mysql2 3.24.4.
+  effect@<3.22.1: ^3.22.1
+  mysql2@<3.25.0: ^3.25.0
+  # The typography plugin pins exactly 6.0.10; 6.1.6 is the patched 6.x release.
+  '@tailwindcss/typography>postcss-selector-parser': ^6.1.6
+  # graphql-config 6.0.0 (the latest) asks for minimatch 10; it only calls the
+  # minimatch() function, which is unchanged in 11.
+  graphql-config>minimatch: ^11.0.8
