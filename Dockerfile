@@ -7,7 +7,7 @@ WORKDIR /app
 
 # Copy only the dependency manifests first so the install layer is cached
 # independently of application source changes.
-COPY package.json pnpm-lock.yaml ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY prisma ./prisma
 
 # Install pnpm
@@ -34,7 +34,7 @@ WORKDIR /app
 # Copy package files and prisma schema. prisma.config.ts is where Prisma 7
 # reads the datasource URL from, so `prisma migrate deploy` (run from this image
 # by docker-compose) cannot work without it.
-COPY package.json pnpm-lock.yaml prisma.config.ts ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml prisma.config.ts ./
 COPY prisma ./prisma
 
 # Install pnpm
